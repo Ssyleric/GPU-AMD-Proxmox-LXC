@@ -91,7 +91,7 @@ swap: 0
 hostname: ollama-lxc
 ostype: ubuntu
 unprivileged: 1
-nameserver: 192.168.1.3
+nameserver: 192.168.20.1
 searchdomain: z-server.me
 net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:3D:C3:0A,ip=192.168.20.212/24,ip6=auto,type=veth
 rootfs: vm-docker:vm-21211434-disk-0,size=200G
@@ -183,7 +183,7 @@ swap: 2048
 hostname: plex
 ostype: ubuntu
 unprivileged: 1
-nameserver: 192.168.1.3
+nameserver: 192.168.20.1
 searchdomain: z-server.me
 net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:2C:BF:A3,ip=192.168.20.202/24,type=veth
 rootfs: vm-docker:vm-20232400-disk-0,size=300G
@@ -249,7 +249,7 @@ swap: 2048
 hostname: jellyfin
 ostype: ubuntu
 unprivileged: 1
-nameserver: 192.168.1.3
+nameserver: 192.168.20.1
 searchdomain: z-server.me
 net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:E7:9C:CC,ip=192.168.20.203/24,type=veth
 rootfs: vm-docker:vm-20308096-disk-0,size=100G
@@ -309,7 +309,7 @@ swap: 512
 hostname: comfyui
 ostype: debian
 unprivileged: 1
-nameserver: 192.168.1.3
+nameserver: 192.168.20.1
 searchdomain: z-server.me
 net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:40:40:37,ip=192.168.20.216/24,type=veth
 rootfs: vm-docker:vm-21608188-disk-0,size=100G
