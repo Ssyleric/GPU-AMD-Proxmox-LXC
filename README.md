@@ -93,7 +93,7 @@ ostype: ubuntu
 unprivileged: 1
 nameserver: 192.168.1.3
 searchdomain: z-server.me
-net0: name=eth0,bridge=vmbr0,gw=192.168.1.1,hwaddr=BC:24:11:3D:C3:0A,ip=192.168.1.212/24,ip6=auto,type=veth
+net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:3D:C3:0A,ip=192.168.20.212/24,ip6=auto,type=veth
 rootfs: vm-docker:vm-21211434-disk-0,size=200G
 startup: order=15
 tags: community-script;linux;lxc;marechal;remote;server;ssh;webserver
@@ -185,7 +185,7 @@ ostype: ubuntu
 unprivileged: 1
 nameserver: 192.168.1.3
 searchdomain: z-server.me
-net0: name=eth0,bridge=vmbr0,gw=192.168.1.1,hwaddr=BC:24:11:2C:BF:A3,ip=192.168.1.202/24,type=veth
+net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:2C:BF:A3,ip=192.168.20.202/24,type=veth
 rootfs: vm-docker:vm-20232400-disk-0,size=300G
 startup: order=4
 tags: community-script;linux;lxc;marechal;media;server;share;ssh;webserver
@@ -251,7 +251,7 @@ ostype: ubuntu
 unprivileged: 1
 nameserver: 192.168.1.3
 searchdomain: z-server.me
-net0: name=eth0,bridge=vmbr0,gw=192.168.1.1,hwaddr=BC:24:11:E7:9C:CC,ip=192.168.1.203/24,type=veth
+net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:E7:9C:CC,ip=192.168.20.203/24,type=veth
 rootfs: vm-docker:vm-20308096-disk-0,size=100G
 startup: order=5
 tags: community-script;linux;lxc;marechal;media;server;share;ssh;webserver
@@ -311,7 +311,7 @@ ostype: debian
 unprivileged: 1
 nameserver: 192.168.1.3
 searchdomain: z-server.me
-net0: name=eth0,bridge=vmbr0,gw=192.168.1.1,hwaddr=BC:24:11:40:40:37,ip=192.168.1.216/24,type=veth
+net0: name=eth0,bridge=vmbr20,gw=192.168.20.1,hwaddr=BC:24:11:40:40:37,ip=192.168.20.216/24,type=veth
 rootfs: vm-docker:vm-21608188-disk-0,size=100G
 startup: order=15
 tags: ai;community-script
