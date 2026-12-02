@@ -1,34 +1,34 @@
-# GPU AMD (VAAPI / ROCm) sur Proxmox VE pour LXC
+# AMD GPU (VAAPI / ROCm) on Proxmox VE for LXC
 
-## Contexte & périmètre
+## Context & scope
 
-Ce document résume **la configuration du GPU AMD Radeon RX 6700 XT** sur le serveur Proxmox VE et son exposition à plusieurs conteneurs LXC :
+This document summarizes **the configuration of the AMD Radeon RX 6700 XT GPU** on the Proxmox VE server and its exposure to several LXC containers:
 
-- **Ollama LXC** (CT `21211434`) – IA / LLM avec ROCm + Vulkan
-- **Plex LXC** (CT `20232400`) – transcodage vidéo matériel via VAAPI
-- **Jellyfin LXC** (CT `20308096`) – transcodage vidéo matériel via VAAPI
-- **ComfyUI LXC** (CT `21608188`) – VAAPI fonctionnel (ROCm/PyTorch pour Stable Diff non couvert ici)
+- **Ollama LXC** (CT `21211434`): AI / LLM with ROCm + Vulkan
+- **Plex LXC** (CT `20232400`): hardware video transcoding through VAAPI
+- **Jellyfin LXC** (CT `20308096`): hardware video transcoding through VAAPI
+- **ComfyUI LXC** (CT `21608188`): working VAAPI (ROCm/PyTorch for Stable Diff not covered here)
 
 > ⚠️ **Important**
 >
-> - Ce README couvre **l’exposition du GPU** et les **tests VAAPI/ROCm** à l’intérieur des conteneurs.
-> - La configuration applicative détaillée (UI Plex/Jellyfin/ComfyUI, modèles Ollama, workflows ComfyUI, etc.) n’est pas décrite ici.
-> - Pour ComfyUI, seule la partie **VAAPI** est validée. La stack **ROCm + PyTorch** pour Stable Diff sera documentée séparément.
+> - This README covers **the exposure of the GPU** and the **VAAPI/ROCm tests** inside the containers.
+> - The detailed application configuration (Plex/Jellyfin/ComfyUI UI, Ollama models, ComfyUI workflows, etc.) is not described here.
+> - For ComfyUI, only the **VAAPI** part is validated. The **ROCm + PyTorch** stack for Stable Diff will be documented separately.
 
 ---
 
-## 1. Prérequis côté Proxmox VE
+## 1. Prerequisites on the Proxmox VE side
 
-### 1.1 Hôte Proxmox
+### 1.1 Proxmox host
 
-- Proxmox VE 8.x avec noyau :
+- Proxmox VE 8.x with kernel:
 
 ```bash
 uname -a
 Linux pve 6.8.12-16-pve ...
 ```
 
-- GPU AMD visible :
+- AMD GPU visible:
 
 ```bash
 lspci -nnk | grep -A2 'VGA compatible controller'
@@ -36,7 +36,7 @@ lspci -nnk | grep -A2 'VGA compatible controller'
 # Kernel driver in use: amdgpu
 ```
 
-- Périphériques GPU sur l’hôte :
+- GPU devices on the host:
 
 ```bash
 ls -l /dev/kfd /dev/dri
@@ -47,7 +47,7 @@ crw-rw---- 1 root video  226,   0 ... card0
 crw-rw---- 1 root render 226, 128 ... renderD128
 ```
 
-### 1.2 Groupes importants sur l’hôte
+### 1.2 Important groups on the host
 
 ```bash
 grep -w 'video\|render' /etc/group
@@ -55,34 +55,34 @@ video:x:44:
 render:x:993:
 ```
 
-Ces GIDs sont réutilisés dans les configs LXC pour mapper correctement les droits sur les devices.
+These GIDs are reused in the LXC configs to correctly map the rights on the devices.
 
 ---
 
-## 2. Règles générales LXC
+## 2. General LXC rules
 
-Pour tous les conteneurs utilisant le GPU :
+For all the containers using the GPU:
 
-1. **Ne pas utiliser `pct restart`**Toujours faire :
+1. **Do not use `pct restart`**. Always do:
 
    ```bash
    pct stop <CTID>
    pct start <CTID>
    ```
-2. LXC en mode **unprivileged** (`unprivileged: 1`) quand c’est supporté par le template (c’est le cas ici pour Ollama & ComfyUI).
-3. Exposition du GPU via `devX:` dans la conf LXC, en réutilisant les GID de l’hôte :
+2. LXC in **unprivileged** mode (`unprivileged: 1`) when supported by the template (this is the case here for Ollama & ComfyUI).
+3. Exposure of the GPU through `devX:` in the LXC conf, reusing the GIDs of the host:
 
-   - `/dev/dri/renderD128` → GID **44** (groupe `video`)
-   - `/dev/kfd` → GID **993** (groupe `render` sur l’hôte / `kvm` ou équivalent dans le LXC)
+   - `/dev/dri/renderD128` → GID **44** (group `video`)
+   - `/dev/kfd` → GID **993** (group `render` on the host / `kvm` or equivalent in the LXC)
 
 ---
 
-## 3. Ollama LXC – ROCm + Vulkan (CT 21211434)
+## 3. Ollama LXC: ROCm + Vulkan (CT 21211434)
 
-### 3.1 Configuration LXC (`/etc/pve/lxc/21211434.conf`)
+### 3.1 LXC configuration (`/etc/pve/lxc/21211434.conf`)
 
 ```ini
-# ROCm / AMD GPU pour Ollama
+# ROCm / AMD GPU for Ollama
 arch: amd64
 cmode: shell
 cores: 8
@@ -103,20 +103,20 @@ dev0: /dev/kfd,gid=993,uid=0
 dev1: /dev/dri/renderD128,gid=44
 ```
 
-> 💡 Ici, on **n’utilise pas** de `lxc.mount.entry` pour `/dev/dri`, uniquement les lignes `dev0/dev1`.
+> 💡 Here, we **do not use** a `lxc.mount.entry` for `/dev/dri`, only the `dev0/dev1` lines.
 
-### 3.2 Installation ROCm (dans le LXC)
+### 3.2 ROCm installation (in the LXC)
 
-Ollama LXC est basé sur **Ubuntu 24.04**, avec ROCm 6.2.4 :
+Ollama LXC is based on **Ubuntu 24.04**, with ROCm 6.2.4:
 
 ```bash
-# Dans le CT 21211434
+# In the CT 21211434
 rocminfo | grep -i gfx | head
 # Name: gfx1030
 # amdgcn-amd-amdhsa--gfx1030
 ```
 
-Variables globales pour le GPU :
+Global variables for the GPU:
 
 ```bash
 cat <<'EOF' >> /etc/environment
@@ -125,15 +125,15 @@ ROCR_VISIBLE_DEVICES=0
 EOF
 ```
 
-Puis installation d’Ollama via le script officiel :
+Then installation of Ollama through the official script:
 
 ```bash
 curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-### 3.3 Activation de Vulkan et ROCm pour Ollama
+### 3.3 Enabling Vulkan and ROCm for Ollama
 
-Override systemd :
+systemd override:
 
 ```bash
 mkdir -p /etc/systemd/system/ollama.service.d
@@ -149,32 +149,32 @@ systemctl daemon-reload
 systemctl restart ollama
 ```
 
-### 3.4 Vérifications
+### 3.4 Checks
 
-- GPU détecté par ROCm :
+- GPU detected by ROCm:
 
 ```bash
 rocminfo | grep -i gfx | head
 # gfx1030 ...
 ```
 
-- Journal Ollama, détection ROCm :
+- Ollama log, ROCm detection:
 
 ```bash
 journalctl -u ollama -n 40 --no-pager | grep -E 'inference compute|ROCm0'
 # inference compute id=0 library=ROCm compute=gfx1030 name=ROCm0 description="AMD Radeon RX 6700 XT" ...
 ```
 
-Ollama utilise alors le GPU via ROCm/Vulkan.
+Ollama then uses the GPU through ROCm/Vulkan.
 
 ---
 
-## 4. Plex LXC – VAAPI (CT 20232400)
+## 4. Plex LXC: VAAPI (CT 20232400)
 
-### 4.1 Configuration LXC (`/etc/pve/lxc/20232400.conf`)
+### 4.1 LXC configuration (`/etc/pve/lxc/20232400.conf`)
 
 ```ini
-# Plex LXC – GPU AMD pour VAAPI
+# Plex LXC: AMD GPU for VAAPI
 arch: amd64
 cmode: shell
 cores: 12
@@ -196,7 +196,7 @@ lxc.cgroup2.devices.allow: c 226:* rwm
 lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir
 ```
 
-### 4.2 Groupes dans le conteneur
+### 4.2 Groups in the container
 
 ```bash
 grep -w 'video\|render' /etc/group
@@ -204,9 +204,9 @@ grep -w 'video\|render' /etc/group
 # render:x:118:plex
 ```
 
-> Vérifier que l’utilisateur **`plex`** est bien dans `video` **et** `render`.
+> Check that the user **`plex`** is indeed in `video` **and** `render`.
 
-### 4.3 Paquets VAAPI + test FFmpeg
+### 4.3 VAAPI packages + FFmpeg test
 
 ```bash
 apt update
@@ -218,7 +218,7 @@ vainfo | egrep 'Driver version|VAProfile'
 # VAProfileH264* / HEVC* / VP9* / AV1* ...
 ```
 
-Test d’encodage matériel :
+Hardware encoding test:
 
 ```bash
 ffmpeg -v verbose \
@@ -231,16 +231,16 @@ ffmpeg -v verbose \
   -f null -
 ```
 
-Si le test passe, VAAPI est fonctionnel pour Plex (à activer ensuite dans l’UI Plex).
+If the test passes, VAAPI is functional for Plex (to be enabled afterwards in the Plex UI).
 
 ---
 
-## 5. Jellyfin LXC – VAAPI (CT 20308096)
+## 5. Jellyfin LXC: VAAPI (CT 20308096)
 
-### 5.1 Configuration LXC (`/etc/pve/lxc/20308096.conf`)
+### 5.1 LXC configuration (`/etc/pve/lxc/20308096.conf`)
 
 ```ini
-# Jellyfin LXC – GPU AMD pour VAAPI
+# Jellyfin LXC: AMD GPU for VAAPI
 arch: amd64
 cmode: shell
 cores: 12
@@ -261,9 +261,9 @@ lxc.cgroup2.devices.allow: c 226:* rwm
 lxc.mount.entry: /dev/dri dev/dri none bind,optional,create=dir
 ```
 
-(Ici on n’utilise que `/dev/dri` pour VAAPI, pas `/dev/kfd`.)
+(Here we use only `/dev/dri` for VAAPI, not `/dev/kfd`.)
 
-### 5.2 Groupes dans le conteneur
+### 5.2 Groups in the container
 
 ```bash
 grep -w 'video\|render' /etc/group
@@ -271,9 +271,9 @@ grep -w 'video\|render' /etc/group
 # render:x:104:jellyfin
 ```
 
-### 5.3 Paquets VAAPI + test FFmpeg
+### 5.3 VAAPI packages + FFmpeg test
 
-Même principe que Plex :
+Same principle as Plex:
 
 ```bash
 apt update
@@ -291,16 +291,16 @@ ffmpeg -v verbose \
   -f null -
 ```
 
-Une fois validé, on active VAAPI dans l’UI Jellyfin (section **Lecture / Transcodage**).
+Once validated, VAAPI is enabled in the Jellyfin UI (**Playback / Transcoding** section).
 
 ---
 
-## 6. ComfyUI LXC – VAAPI (CT 21608188)
+## 6. ComfyUI LXC: VAAPI (CT 21608188)
 
-### 6.1 Configuration LXC (`/etc/pve/lxc/21608188.conf`)
+### 6.1 LXC configuration (`/etc/pve/lxc/21608188.conf`)
 
 ```ini
-# ComfyUI LXC – GPU AMD (VAAPI)
+# ComfyUI LXC: AMD GPU (VAAPI)
 arch: amd64
 cmode: shell
 cores: 4
@@ -321,9 +321,9 @@ dev0: /dev/kfd,gid=993,uid=0
 dev1: /dev/dri/renderD128,gid=44
 ```
 
-> On réplique ici le même principe que pour Ollama (ROCm possible plus tard), mais on valide surtout **VAAPI**.
+> Here we replicate the same principle as for Ollama (ROCm possible later), but we mainly validate **VAAPI**.
 
-### 6.2 Groupes & devices dans le LXC
+### 6.2 Groups & devices in the LXC
 
 ```bash
 ls -l /dev/kfd /dev/dri/renderD128
@@ -335,7 +335,7 @@ grep -w 'video\|render' /etc/group
 # render:x:992:root
 ```
 
-### 6.3 Paquets VAAPI + test FFmpeg
+### 6.3 VAAPI packages + FFmpeg test
 
 ```bash
 apt update
@@ -347,7 +347,7 @@ vainfo --display drm --device /dev/dri/renderD128 \
 # Driver version: Mesa Gallium driver 25.0.7-2 for AMD Radeon RX 6700 XT ...
 ```
 
-Test encode :
+Encode test:
 
 ```bash
 ffmpeg -v verbose \
@@ -360,18 +360,18 @@ ffmpeg -v verbose \
   -f null -
 ```
 
-Si ce test passe, l’accélération VAAPI fonctionne et ComfyUI peut en tirer parti pour certaines opérations vidéo (selon les nodes utilisés).
+If this test passes, the VAAPI acceleration works and ComfyUI can take advantage of it for some video operations (depending on the nodes used).
 
 ---
 
-## 7. Récapitulatif rapide
+## 7. Quick summary
 
-|       CT | Service  | OS     | GPU exposé                   | Usage principal        | Test de validation                     |
+| CT | Service | OS | Exposed GPU | Main usage | Validation test |
 | -------: | -------- | ------ | ----------------------------- | ---------------------- | -------------------------------------- |
-| 21211434 | Ollama   | Ubuntu | `/dev/kfd` + `renderD128` | LLM via ROCm/Vulkan    | `rocminfo`, `journalctl -u ollama` |
-| 20232400 | Plex     | Ubuntu | `/dev/dri` (VAAPI)          | Transcodage vidéo     | `vainfo` + `ffmpeg h264_vaapi`     |
-| 20308096 | Jellyfin | Ubuntu | `/dev/dri` (VAAPI)          | Transcodage vidéo     | `vainfo` + `ffmpeg h264_vaapi`     |
-| 21608188 | ComfyUI  | Debian | `/dev/kfd` + `renderD128` | IA / vidéo (VAAPI ok) | `vainfo` + `ffmpeg h264_vaapi`     |
+| 21211434 | Ollama | Ubuntu | `/dev/kfd` + `renderD128` | LLM through ROCm/Vulkan | `rocminfo`, `journalctl -u ollama` |
+| 20232400 | Plex | Ubuntu | `/dev/dri` (VAAPI) | Video transcoding | `vainfo` + `ffmpeg h264_vaapi` |
+| 20308096 | Jellyfin | Ubuntu | `/dev/dri` (VAAPI) | Video transcoding | `vainfo` + `ffmpeg h264_vaapi` |
+| 21608188 | ComfyUI | Debian | `/dev/kfd` + `renderD128` | AI / video (VAAPI ok) | `vainfo` + `ffmpeg h264_vaapi` |
 
-Ce README sert de **référence unique** pour l’exposition du GPU AMD RX 6700 XT aux conteneurs LXC sur Proxmox VE.
-Toute nouvelle LXC GPU (autre service) pourra se baser sur ces modèles de configuration.
+This README serves as the **single reference** for the exposure of the AMD RX 6700 XT GPU to the LXC containers on Proxmox VE.
+Any new GPU LXC (another service) can be based on these configuration models.
